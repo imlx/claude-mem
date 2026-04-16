@@ -37,6 +37,7 @@ export const contextHandler: EventHandler = {
     // Check if terminal output should be shown (load settings early)
     const settings = SettingsDefaultsManager.loadFromFile(USER_SETTINGS_PATH);
     const showTerminalOutput = settings.CLAUDE_MEM_CONTEXT_SHOW_TERMINAL_OUTPUT === 'true';
+    const showWebViewerOnStartup = settings.CLAUDE_MEM_SHOW_WEB_VIEWER_ON_STARTUP === 'true';
 
     // Pass all projects (parent + worktree if applicable) for unified timeline
     const projectsParam = context.allProjects.join(',');
@@ -75,9 +76,16 @@ const apiPath = `/api/context/inject?projects=${encodeURIComponent(projectsParam
       // where we want to ensure visibility even if colors aren't fetched).
       const displayContent = coloredTimeline || (platform === 'gemini-cli' || platform === 'gemini' ? additionalContext : '');
 
-      const systemMessage = showTerminalOutput && displayContent
-        ? `${displayContent}\n\nView Observations Live @ http://localhost:${port}`
-        : undefined;
+      // Build system message based on settings and available content
+      let systemMessage: string | undefined;
+      if (showTerminalOutput) {
+        if (displayContent) {
+          systemMessage = `${displayContent}\n\nView Observations Live @ http://localhost:${port}`;
+        } else if (showWebViewerOnStartup) {
+          // Always show link even when no context to display
+          systemMessage = `View Observations Live @ http://localhost:${port}`;
+        }
+      }
 
       return {
         hookSpecificOutput: {
